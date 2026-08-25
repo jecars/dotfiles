@@ -206,7 +206,7 @@ These are some misc keybinds that I use.
       ;; misc
       :desc "New Emacs Instance" "o e" #'jecs/new-emacs-instance
       :desc "Open Calculator"    "o c" #'calc
-      :desc "Open Calendar"      "o k" #'calendar
+      :desc "Open Calendar"      "o a" #'calendar
       :desc "Open Scratch"       "o x" #'scratch-buffer
       :desc "Dired"              "o d" #'dired-jump
       :desc "Start a debugger"   "o D" #'+debugger/start
@@ -494,6 +494,9 @@ The [[https://github.com/emacsfodder/emacs-theme-darktooth][darktooth theme]] is
   '(mode-line
     :background "#3C3C3C" :foreground "#DADADA"
     :box nil :overline nil :underline nil)
+  '(mode-line-active
+    :background "#3C3C3C" :foreground "#DADADA"
+    :box nil :overline nil :underline nil)
   '(mode-line-inactive :background "#3C3C3C" :foreground "#8A8A8A"
     :box nil :overline nil :underline nil)
   '(mode-line-highlight :foreground "#ffffff" :background "#45605e" :box nil)
@@ -746,6 +749,10 @@ Documentation at: https://coder.com/docs/v2/latest/ides/emacs-tramp
 
 (add-hook 'dired-mode-hook #'jecs/remote-buffer-optimize)
 (add-hook 'find-file-hook #'jecs/remote-buffer-optimize)
+
+(after! tramp
+  (setq tramp-remote-process-environment
+        (remove "LC_CTYPE=''" tramp-remote-process-environment)))
 #+end_src
 
 ** scrcpy
@@ -1117,18 +1124,58 @@ Evil mode customizations.
 ** ghostty
 
 #+begin_src emacs-lisp :results no :tangle yes
+(defvar jecs/ghostel-buffer-number 0)
+
+(defun jecs/ghostel-here ()
+  "Open a new Ghostel terminal with a unique internal identity."
+  (interactive)
+  (setq jecs/ghostel-buffer-number
+        (1+ jecs/ghostel-buffer-number))
+
+  (let ((ghostel-buffer-name
+         (format "*ghostel<%d>*"
+                 jecs/ghostel-buffer-number)))
+    (switch-to-buffer
+     (save-window-excursion
+       (ghostel)))))
+
 (map! :leader
-      :desc "Open ghostel"            "o t" #'+ghostel/here
-      :desc "Popup ghostel"           "t t" #'+ghostel/toggle
-      ; disable
+      :desc "Open ghostel"  "o t" #'jecs/ghostel-here
+      :desc "Popup ghostel" "t t" #'+ghostel/toggle
       "o T" nil)
 
 (after! ghostel
-  (setq ghostel-timer-delay 0.0)
-  (setq ghostel-adaptive-fps nil)
-  (setq ghostel-shell-integration t
+  (setq ghostel-timer-delay 0.0
+        ghostel-adaptive-fps nil
+        ghostel-shell-integration t
         ghostel-tramp-shell-integration t
-        ghostel-ssh-install-terminfo 'auto))
+        ghostel-ssh-install-terminfo 'auto)
+
+  (defun jecs/ghostel-name-after-command-h (buffer)
+    "Name regular Ghostel BUFFER after its most recently submitted command."
+    (with-current-buffer buffer
+      ;; Keep the popup's stable name because +ghostel/toggle relies on it.
+      (unless (string-prefix-p "*doom:ghostel-popup:" (buffer-name))
+        (when-let* ((region
+                     (car
+                      (last
+                       (ghostel--imenu--collect-prompt-regions))))
+                    (command-start (cdr region))
+                    (command
+                     (string-trim
+                      (buffer-substring-no-properties
+                       command-start
+                       (save-excursion
+                         (goto-char command-start)
+                         (line-end-position))))))
+          (unless (string-empty-p command)
+            (ghostel--rename-managed
+             (format "*ghostel: %s*"
+                     (truncate-string-to-width
+                      command 60 nil nil t))))))))
+
+  (add-hook 'ghostel-command-start-functions
+            #'jecs/ghostel-name-after-command-h))
 #+end_src
 
 ** windresize
@@ -1170,6 +1217,28 @@ expand region but better?
   ;; Never ask; run unknown commands for every cursor.
   (setq mc/always-run-for-all t)
   (setq mc/cmds-to-run-once nil))
+#+end_src
+
+** k9s
+
+#+begin_src emacs-lisp :tangle yes :results no
+(defun jecs/k9s ()
+  "Open K9s read-only across all namespaces in the selected window."
+  (interactive)
+  (require 'ghostel)
+  (if-let ((buffer (get-buffer "*k9s*")))
+      (switch-to-buffer buffer)
+    (let ((program (or (executable-find "k9s")
+                       (user-error "k9s is not installed")))
+          (buffer (get-buffer-create "*k9s*")))
+      (switch-to-buffer buffer)
+      (ghostel-exec buffer program '("-A" "--readonly"))
+      (with-current-buffer buffer
+        (setq-local mode-name "K9s"
+                    ghostel-kill-buffer-on-exit t)))))
+
+(map! :leader
+      :desc "Open K9s" "o k" #'jecs/k9s)
 #+end_src
 
 * Programming
@@ -2875,4 +2944,3 @@ Additional packages that don't require any configurations.
 #+begin_src emacs-lisp :results none :tangle packages.el
 (package! lorem-ipsum) ;; fill paragraphs with lorem ipsum
 #+end_src
-
