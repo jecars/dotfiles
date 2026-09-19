@@ -216,6 +216,9 @@ These are some misc keybinds that I use.
 
       ;; quit
       :desc "Quit Tramp Buffers" "q T" #'tramp-cleanup-all-buffers)
+
+(map! :leader
+      :desc "Tail current file" "t f" #'auto-revert-tail-mode)
 #+end_src
 
 ** General
@@ -242,6 +245,11 @@ These are some misc keybinds that I use.
 (set-fringe-mode 0)
 (add-to-list 'load-path (expand-file-name "lisp" doom-user-dir))
 (setq scroll-margin 5)
+(setq auto-revert-interval 0.1)
+
+; turn off hl line
+(remove-hook 'doom-first-input-hook #'global-hl-line-mode)
+(global-hl-line-mode -1)
 
 ;; so cross program copy paste will add to kill ring
 (setq save-interprogram-paste-before-kill t)
@@ -277,7 +285,8 @@ These are some misc keybinds that I use.
          (+ wa-left jecs/small-display-margin-left)
          (+ wa-top
             (- wa-height frame-height)
-            (- jecs/small-display-margin-bottom)))))))
+            (- jecs/small-display-margin-bottom)))))
+    (+dashboard-reload-frame-h frame)))
 
 (setq default-frame-alist
       (append
@@ -504,6 +513,7 @@ The [[https://github.com/emacsfodder/emacs-theme-darktooth][darktooth theme]] is
   ;; other
   '(fringe :background unspecified)
   '(region :background "#2E364A" "#2E364A" :extend t)
+  '(web-mode-block-face :background unspecified)
   '(aw-leading-char-face
     :inherit bold
     :foreground "#FF5555"   ;; pure red: "#FF0000", darker: "#CC3333"
@@ -590,20 +600,6 @@ Use grep over TRAMP, otherwise use ripgrep."
   (setq dirvish-default-layout '(0 0.4 1))
   (setq dirvish-attributes '(vc-state nerd-icons file-time file-size))
   (setq dirvish-time-format-string "%b %e %H:%M"))
-#+end_src
-
-** Tree Sitter
-
-#+begin_src emacs-lisp :tangle yes :eval no
-;; (use-package! tree-sitter
-;;   :hook
-;;   ((prog-mode . global-tree-sitter-mode)
-;;    (tree-sitter-after-on . tree-sitter-hl-mode)))
-
-;; (map!
-;;  :after tree-sitter
-;;  :leader
-;;  :desc "Tree Sitter Highlight" :g "t h" #'tree-sitter-hl-mode)
 #+end_src
 
 ** Treemacs
@@ -1213,10 +1209,25 @@ expand region but better?
 ** multiple-cursors
 
 #+begin_src emacs-lisp :results no :tangle yes
-(after! multiple-cursors
-  ;; Never ask; run unknown commands for every cursor.
-  (setq mc/always-run-for-all t)
-  (setq mc/cmds-to-run-once nil))
+(after! multiple-cursors-core
+  (setq mc/always-run-for-all t) ; never ask; run unknown commands for every cursor.
+
+  (defun jecs/mc-insert-kmacro-counters ()
+    "Insert the current kmacro counter at every cursor, top to bottom."
+    (interactive)
+    (require 'kmacro)
+    (mc/for-each-cursor-ordered
+     (mc/execute-command-for-fake-cursor
+      #'kmacro-insert-counter cursor)))
+
+  ;; prevent `mc/always-run-for-all' from running this wrapper twice.
+  (mc/load-lists)
+  (add-to-list 'mc/cmds-to-run-once
+               #'jecs/mc-insert-kmacro-counters)
+
+  (map! :map mc/keymap
+        :desc "Insert kmacro counters"
+        "<f3>" #'jecs/mc-insert-kmacro-counters))
 #+end_src
 
 ** k9s
@@ -1456,7 +1467,7 @@ The shader language for WebGPU
 
 ** C# / C Sharp
 
-#+begin_src emacs-lisp :results none
+#+begin_src emacs-lisp :results none :tangle yes
 (after! (tramp lsp-mode)
   (lsp-register-client ;; c-sharp remote LSP
    (make-lsp-client :new-connection (lsp-tramp-connection "csharp-ls")
@@ -1465,11 +1476,58 @@ The shader language for WebGPU
                     :server-id 'csharp-ls-remote)))
 
 (after! csharp-mode
-  (set-formatter! 'csharpier '("dotnet-csharpier" "--write-stdout") :modes '(csharp-mode)))
+  (set-formatter! 'csharpier '("csharpier" "format" "--write-stdout") :modes '(csharp-mode)))
 
 (after! lsp-mode
   :config
   (setq lsp-csharp-omnisharp-enable-decompilation-support t))
+
+(after! lsp-mode
+  (defconst jecs/razorsharp-path
+    (expand-file-name "razorsharp/razorsharp"
+                      lsp-server-install-dir))
+
+  (add-to-list 'lsp-language-id-configuration
+               '("\\.cshtml\\'" . "razor"))
+
+  (lsp-dependency
+   'razorsharp
+   `(:download
+     :url
+     "https://github.com/jlcrochet/RazorSharp/releases/latest/download/razorsharp-osx-arm64.zip"
+     :decompress :zip
+     :store-path ,jecs/razorsharp-path
+     :binary-path ,jecs/razorsharp-path
+     :set-executable? t))
+
+  (lsp-register-client
+   (make-lsp-client
+    :new-connection
+    (lsp-stdio-connection
+     (lambda ()
+       (list (or (lsp-package-path 'razorsharp)
+                 jecs/razorsharp-path)))
+     (lambda ()
+       (lsp-package-path 'razorsharp)))
+    :activation-fn (lsp-activate-on "razor")
+    :server-id 'razorsharp
+    :download-server-fn
+    (lambda (_client callback error-callback _update?)
+      (lsp-package-ensure
+       'razorsharp
+       callback
+       error-callback)))))
+
+(add-to-list 'auto-mode-alist
+             '("\\.cshtml\\'" . web-mode))
+
+(add-hook! 'web-mode-hook
+  (when (and buffer-file-name
+             (string-equal
+              (file-name-extension buffer-file-name)
+              "cshtml"))
+    (setq-local lsp-enable-links nil)
+    (lsp-deferred)))
 #+end_src
 
 ** JavaScript / TypeScript
