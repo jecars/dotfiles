@@ -589,38 +589,6 @@ Use grep over TRAMP, otherwise use ripgrep."
                (body-function . select-window)))
 #+end_src
 
-** Dirvish
-
-#+begin_src emacs-lisp :tangle no :eval no
-(use-package! dirvish
-  :defer t
-  :init
-  (map! "C-x C-j" #'dirvish)
-  :config
-  (setq dirvish-default-layout '(0 0.4 1))
-  (setq dirvish-attributes '(vc-state nerd-icons file-time file-size))
-  (setq dirvish-time-format-string "%b %e %H:%M"))
-#+end_src
-
-** Treemacs
-
-#+begin_src emacs-lisp :tangle no
-(after! treemacs
-  (treemacs-follow-mode 1))
-
-(map! :leader :desc "Select Treemacs" :g "TAB" #'treemacs-select-window)
-(map! :leader :desc "Open Project Sidebar" :g "o p" #'treemacs)
-#+end_src
-
-** Company
-
-Company is a completion engine. I've been using corfu instead though.
-
-#+begin_src emacs-lisp :tangle no
-(after! company
-  (setq company-minimum-prefix-length 1))
-#+end_src
-
 ** Anzu
 
 #+begin_src emacs-lisp :tangle yes
@@ -648,7 +616,7 @@ Gptel is a tool to interact with large language models in emacs.
         (gptel-make-openai "ChatGPT"
           :key 'gptel-api-key
           :stream t)
-        gptel-model 'gpt-5.6-sol))
+        gptel-model 'gpt-6.1-sol))
 
 (with-eval-after-load 'gptel-rewrite
   (defun jecs/gptel-append-python-rewrite-indent-rules (directive)
@@ -690,7 +658,8 @@ Corfu is an in buffer completion engine.
 
 (after! corfu-auto
   (setq corfu-auto-delay 0.08
-        corfu-auto-prefix 2))
+        corfu-auto-prefix 2)
+  (setq corfu-popupinfo-delay '(0.15 . 0.10)))
 #+end_src
 
 ** PlatformIO
@@ -751,21 +720,14 @@ Documentation at: https://coder.com/docs/v2/latest/ides/emacs-tramp
         (remove "LC_CTYPE=''" tramp-remote-process-environment)))
 #+end_src
 
-** scrcpy
-
-scrcpy is a work in progress package that I'm working on to interact with the scrcpy command line utility from emacs.
-
-#+begin_src emacs-lisp :results none :tangle no
-(load! "scrcpy.el")
-#+end_src
-
 ** Org
 
 #+begin_src emacs-lisp :results none
 (add-hook 'org-mode-hook 'yas-minor-mode-on)
 (add-hook 'org-mode-hook
           (lambda ()
-            (flycheck-mode -1)))
+            (when (bound-and-true-p flymake-mode)
+              (flymake-mode -1))))
 #+end_src
 
 ** Org Hugo
@@ -851,28 +813,6 @@ A fancy UI for org roam. https://github.com/org-roam/org-roam-ui
       :desc "Switch workspace buffer" "b B" #'+vertico/switch-workspace-buffer)
 #+end_src
 
-** God Mode
-
-#+begin_src emacs-lisp :results none :tangle no
-(after! god-mode
-  (god-mode-all -1)
-  (map! :desc "Toggle God Mode" :g "M-m" #'god-local-mode)
-  (define-key god-local-mode-map (kbd ".") #'repeat)
-  (define-key god-local-mode-map (kbd "C-x C-1") #'delete-other-windows)
-  (define-key god-local-mode-map (kbd "C-x C-2") #'split-window-below)
-  (define-key god-local-mode-map (kbd "C-x C-3") #'split-window-right)
-  (define-key god-local-mode-map (kbd "C-x C-0") #'delete-window)
-
-  (after! ace-window
-    (define-key god-local-mode-map (kbd "C-x C-o") #'ace-window)))
-#+end_src
-
-** Tab Bar
-
-#+begin_src emacs-lisp :results none :tangle no
-(map! :after tab-bar :desc "Toggle Tab Bar Mode" :g "C-x t C-0" #'tab-bar-mode)
-#+end_src
-
 ** WS Butler
 
 White Space butler
@@ -881,48 +821,6 @@ White Space butler
 (with-eval-after-load 'ws-butler
   (dolist (mode '(text-mode))
     (add-to-list 'ws-butler-global-exempt-modes mode)))
-#+end_src
-
-** mu4e
-
-#+begin_src emacs-lisp :tangle no
-(use-package! mu4e
-  :defer 60
-  :config
-  (set-email-account! "info@joshuacarrasco.com"
-                      '((mu4e-sent-folder       . "/info/Sent Mail")
-                        (mu4e-drafts-folder     . "/info/Drafts")
-                        (mu4e-trash-folder      . "/info/Trash")
-                        (mu4e-refile-folder     . "/info/All Mail")
-                        (smtpmail-smtp-user     . "info@joshuacarrasco.com")
-                        (mu4e-compose-signature . "---\nRegards\nJoshua"))
-                      t)
-  (set-email-account! "mail@joshuacarrasco.com"
-                      '((mu4e-sent-folder       . "/mail/Sent Mail")
-                        (mu4e-drafts-folder     . "/mail/Drafts")
-                        (mu4e-trash-folder      . "/mail/Trash")
-                        (mu4e-refile-folder     . "/mail/All Mail")
-                        (smtpmail-smtp-user     . "mail@joshuacarrasco.com")
-                        (mu4e-compose-signature . "---\nRegards\nJoshua"))
-                      t)
-  
-  (setq +mu4e-gmail-accounts '(("mail@joshuacarrasco.com" . "/mail")
-                               ("info@joshuacarrasco.com" . "/info")))
-  (setq mu4e-update-interval 60)
-  (setq smtpmail-smtp-server "smtp.gmail.com")
-  (setq mu4e-modeline-show-global nil))
-#+end_src
-
-** Avy
-
-Go to any where on screen within your buffer.
-
-#+begin_src emacs-lisp :tangle no
-(use-package! avy
-  :defer 30
-  :config
-  (map!
-   :desc "Avy Goto Character" :leader "s c" #'avy-goto-char-2))
 #+end_src
 
 ** eldoc-box
@@ -1016,105 +914,6 @@ If there is no region then call `rotate-text' normally."
       :desc "Verb Prefix"
       :map org-mode-map
       "C-c C-r" verb-command-map)
-#+end_src
-
-** Slack
-
-Slack [[https://github.com/emacs-slack/emacs-slack][client for emacs]].
-
-Note to self:
-
-If your token expires run =M-x slack-refresh-token=
-
-#+begin_src emacs-lisp :results output :tangle no
-(package! slack)
-#+end_src
-
-#+begin_src emacs-lisp :tangle no
-(use-package! slack
-  :commands (slack-start slack-stop slack-select-rooms)
-  :init
-  (map! :leader :desc "Open slack rooms" "o s" #'slack-select-rooms)
-
-  :config
-  ;; first launch setup
-  (defun +slack--ensure-connected ()
-    (unless (cl-loop for team being the hash-values of slack-teams-by-token
-                     thereis (slack-team-connectedp team))
-      (slack-start)))
-  (advice-add #'slack-select-rooms :before #'+slack--ensure-connected)
-
-  ;; slack connections
-  (let* ((chan-secret (auth-source-pick-first-password
-                       :host "slack"
-                       :user "channels"))
-         (my/slack-channels (and chan-secret (split-string chan-secret))))
-    (slack-register-team
-     :name "work" :default t
-     :token  (auth-source-pick-first-password
-              :host "slack" :user "token")
-     :cookie (auth-source-pick-first-password
-              :host "slack" :user "cookie")
-     :subscribed-channels my/slack-channels
-     :full-and-display-names t))
-
-  ;; other
-  (setq slack-prefer-current-team t)
-  (map! :prefix ("C-z" . "Slack")
-        :desc "Start slack" "S" #'slack-start
-        :desc "Open a chat"  "c" #'slack-select-rooms
-        :desc "Select unread rooms"  "u" #'slack-select-unread-rooms
-        :desc "Display a user's profile"  "U" #'slack-user-select
-        :desc "Search all channels"  "s" #'slack-search-from-messages
-        :desc "Jump to app"  "j" #'slack-jump-to-app
-        :desc "Edit message"  "e" #'slack-message-edit
-        :desc "Delete message"  "k" #'slack-message-delete
-        :desc "Reply in thread"  "r" #'slack-thread-show-or-create
-        :desc "Refresh"  "g" #'slack-message-redisplay
-        :desc "Refresh Quick"  "G" #'slack-conversations-list-update-quick
-        :desc "Set read mark"  "m" #'slack-message-update-mark
-        :desc "Quit slack"  "K" #'slack-stop)
-  (map! :map slack-mode-map
-        "@"      #'slack-message-embed-mention
-        "#"      #'slack-message-embed-channel)
-  (map! :map slack-thread-message-buffer-mode-map
-        "@"      #'slack-message-embed-mention
-        "#"      #'slack-message-embed-channel
-        "C-c '"  #'slack-message-write-another-buffer)
-  (map! :map slack-message-buffer-mode-map
-        "C-c '"  #'slack-message-write-another-buffer)
-  (map! :map slack-message-compose-buffer-mode-map
-        "C-c '"  #'slack-message-send-from-buffer))
-
-(use-package! alert
-  :commands (alert)
-  :init
-  (setq alert-default-style 'notifier))
-#+end_src
-
-** Evil
-
-Evil mode customizations.
-
-#+begin_src emacs-lisp :results no :tangle yes
-(after! evil
-  (setq evil-insert-state-message nil
-        evil-visual-state-message nil
-        evil-replace-state-message nil))
-
-(after! doom-modeline
-  (setq doom-modeline-modal nil))
-#+end_src
-
-** vterm
-
-#+begin_src emacs-lisp :results no :tangle no
-(after! vterm
-  (setq vterm-timer-delay nil))
-
-(map! :leader
-      :desc "Open large vterm (here)" "o t" #'+vterm/here
-      :desc "Popup vterm"             "t t" #'+vterm/toggle)
 #+end_src
 
 ** ghostty
@@ -1252,83 +1051,200 @@ expand region but better?
       :desc "Open K9s" "o k" #'jecs/k9s)
 #+end_src
 
+** aspire
+
+#+begin_src emacs-lisp :tangle yes :results no
+(use-package! aspire-mode
+  :commands aspire-mode)
+
+(map! :leader
+      :desc "Open Aspire"
+      "o a" #'aspire-mode)
+#+end_src
+
 * Programming
 
 Configurations for programming languages.
 
-** LSP Mode
-
-General LSP mode configurations.
+** flymake
 
 #+begin_src emacs-lisp :results none :tangle yes
-(use-package lsp-mode
-  :defer t
-  :config
-  (setq lsp-idle-delay 0.03)
-  (setq lsp-file-watch-threshold 10000)
-  (setq lsp-modeline-diagnostics-enable nil)
-  (setq lsp-modeline-code-actions-segments nil))
+(after! flymake
+  (setq flymake-indicator-type nil
+        flymake-inline-diagnostics nil
+        flymake-no-changes-timeout 0.05))
 
-(after! lsp-ui-sideline
-  (setq lsp-ui-sideline-diagnostic-max-line-length 300))
+(defun jecs/flymake-posframe-right-of-point (info)
+  (let* ((point-position
+          (posframe-poshandler-point-bottom-left-corner info))
+         (window-left
+          (plist-get info :parent-window-left))
+         (window-width
+          (plist-get info :parent-window-width))
+         (posframe-width
+          (plist-get info :posframe-width))
+         (right-edge
+          (+ window-left window-width (- posframe-width))))
+    (cons (max 0 right-edge)
+          (cdr point-position))))
 
-(after! lsp-ui-doc
-  (setq lsp-ui-doc-max-width 300))
-#+end_src
+(after! flymake-popon
+  (defun jecs/flymake-popon-format-diagnostic (diagnostic)
+    (with-temp-buffer
+      (insert
+       "* "
+       (propertize
+        (replace-regexp-in-string
+         "[\n\r]+"
+         " "
+         (flymake-diagnostic-text diagnostic))
+        'face
+        (flymake--lookup-type-property
+         (flymake-diagnostic-type diagnostic)
+         'mode-line-face)))
 
-** Emacs LSP Booster
+      (let ((fill-column flymake-popon-width)
+            (fill-prefix "  "))
+        (fill-region (point-min) (point-max)))
 
-[[https://github.com/blahgeek/emacs-lsp-booster][emacs-lsp-booster]] improves the performenace of lsp-mode by wrapping the lsp with an executable that translates json messages to elisp bytecode so Emacs doesn't have to.
+      (buffer-string)))
 
-If =lsp-use-plists= isn't non-nil then =export LSP_USE_PLISTS=true= and run =doom sync --rebuild=.
+  (setq flymake-popon-method 'posframe
+        flymake-popon-delay 0.05
+        flymake-popon-width 65
+        flymake-popon-diagnostic-formatter
+        #'jecs/flymake-popon-format-diagnostic
+        flymake-popon-posframe-extra-arguments
+        '(:poshandler jecs/flymake-posframe-right-of-point))
 
-No longer using since added by doom lsp module.
+  ;; Do not show information/hint diagnostics automatically.
+  ;; They remain available through Flymake's diagnostic commands.
+  (defun jecs/flymake-popon-hide-notes-a (fn &rest args)
+    (let ((original-diagnostics
+           (symbol-function #'flymake-diagnostics)))
+      (cl-letf
+          (((symbol-function #'flymake-diagnostics)
+            (lambda (&rest diagnostic-args)
+              (seq-remove
+               (lambda (diagnostic)
+                 (eq (flymake-diagnostic-type diagnostic)
+                     'eglot-note))
+               (apply original-diagnostics diagnostic-args)))))
+        (apply fn args))))
 
-#+begin_src emacs-lisp :tangle no
-(defun lsp-booster--advice-json-parse (old-fn &rest args)
-  "Try to parse bytecode instead of json."
-  (or
-   (when (equal (following-char) ?#)
-     (let ((bytecode (read (current-buffer))))
-       (when (byte-code-function-p bytecode)
-         (funcall bytecode))))
-   (apply old-fn args)))
+  (unless (advice-member-p
+           #'jecs/flymake-popon-hide-notes-a
+           #'flymake-popon--show)
+    (advice-add
+     #'flymake-popon--show
+     :around
+     #'jecs/flymake-popon-hide-notes-a)))
 
-(advice-add (if (progn (require 'json)
-                       (fboundp 'json-parse-buffer))
-                'json-parse-buffer
-              'json-read)
-            :around
-            #'lsp-booster--advice-json-parse)
+(after! (flymake eglot)
+  ;; Suppress Flymake's per-diagnostic indicator string. Emacs 31.1
+  ;; otherwise displays literal "!" characters when indicators are disabled.
+  (dolist (type '(eglot-error eglot-warning eglot-note))
+    (setf (get type 'flymake-overlay-control)
+          (cons
+           '(before-string . nil)
+           (assq-delete-all
+            'before-string
+            (get type 'flymake-overlay-control)))))
 
-(defun lsp-booster--advice-final-command (old-fn cmd &optional test?)
-  "Prepend emacs-lsp-booster command to lsp CMD."
-  (let ((orig-result (funcall old-fn cmd test?)))
-    (if (and (not test?)                             ;; for check lsp-server-present?
-             (not (file-remote-p default-directory)) ;; see lsp-resolve-final-command, it would add extra shell wrapper
-             lsp-use-plists
-             (not (functionp 'json-rpc-connection))  ;; native json-rpc
-             (executable-find "emacs-lsp-booster"))
-        (progn
-          (message "Using emacs-lsp-booster for %s!" orig-result)
-          (cons "emacs-lsp-booster" orig-result))
-      orig-result)))
-(advice-add 'lsp-resolve-final-command :around #'lsp-booster--advice-final-command)
+  ;; Keep information/hint diagnostics available, but do not underline them.
+  (setf (get 'eglot-note 'flymake-overlay-control)
+        (cons
+         '(face . nil)
+         (assq-delete-all
+          'face
+          (get 'eglot-note 'flymake-overlay-control))))
+
+  (put 'eglot-note 'flymake-bitmap nil))
 #+end_src
 
 ** eglot
 
 Emacs polyglot LSP
 
-#+begin_src emacs-lisp :results none :tangle no
+#+begin_src emacs-lisp :results none :tangle yes
 (after! eglot
-  (setq eglot-send-changes-idle-time 0.0)
-  (setq eldoc-idle-delay 0.0)
-  (setopt eglot-code-action-indications '()) ; disable actions
-  (setq eglot-ignored-server-capabilities '(:inlayHintProvider))
+  (setq eglot-sync-connect nil
+        eglot-send-changes-idle-time 0.01
+        eglot-max-file-watches 10000
+        eglot-watch-files-outside-project-root nil
+        eglot-autoshutdown nil
+        eglot-extend-to-xref t
+        eglot-code-action-indications nil
+        eglot-ignored-server-capabilities
+        '(:inlayHintProvider
+          :semanticTokensProvider))
+
+  (load! "lisp/eglot-file-watches")
+  (load! "lisp/eglot-lens")
+
+  ;; Highlight references independently from ElDoc. This keeps symbol
+  ;; highlighting fast without requesting documentation while scrolling.
+  (defvar-local jecs/eglot-highlight-timer nil)
+
+  (defun jecs/eglot-highlight-buffer (buffer)
+    (when (buffer-live-p buffer)
+      (with-current-buffer buffer
+        (setq jecs/eglot-highlight-timer nil)
+        (when (eglot-managed-p)
+          (ignore-errors
+            (eglot-highlight-eldoc-function #'ignore))))))
+
+  (defun jecs/eglot-schedule-highlight-h ()
+    (when (timerp jecs/eglot-highlight-timer)
+      (cancel-timer jecs/eglot-highlight-timer))
+
+    (setq jecs/eglot-highlight-timer
+          (run-with-idle-timer
+           0.01
+           nil
+           #'jecs/eglot-highlight-buffer
+           (current-buffer))))
+
+  (defun jecs/eglot-ui-h ()
+    (if (eglot-managed-p)
+        (progn
+          (setq-local eldoc-idle-delay 0.35
+                      eldoc-echo-area-use-multiline-p nil
+                      eldoc-display-functions
+                      '(eldoc-display-in-echo-area))
+
+          (remove-hook 'eldoc-documentation-functions
+                       #'eglot-highlight-eldoc-function
+                       t)
+          (remove-hook 'eldoc-documentation-functions
+                       #'flymake-eldoc-function
+                       t)
+          (remove-hook 'eldoc-documentation-functions
+                       #'eglot-code-action-suggestion
+                       t)
+
+          (remove-hook 'post-command-hook
+                       #'jecs/eglot-schedule-highlight-h
+                       t)
+          (add-hook 'post-command-hook
+                    #'jecs/eglot-schedule-highlight-h
+                    nil
+                    t))
+      (remove-hook 'post-command-hook
+                   #'jecs/eglot-schedule-highlight-h
+                   t)
+
+      (when (timerp jecs/eglot-highlight-timer)
+        (cancel-timer jecs/eglot-highlight-timer))
+
+      (setq jecs/eglot-highlight-timer nil)))
+
+  (add-hook 'eglot-managed-mode-hook #'jecs/eglot-ui-h)
+  (add-hook 'eglot-managed-mode-hook #'eglot-lens-maybe-enable)
+
   (custom-set-faces!
-    '(eglot-highlight-symbol-face
-      :inherit highlight)))
+    '(eglot-highlight-symbol-face :inherit highlight)))
+
 #+end_src
 
 ** debug dape/dap
@@ -1343,191 +1259,154 @@ Emacs polyglot LSP
 ** Python
 
 #+begin_src emacs-lisp :results none
-(after! lsp-mode
-  (setq lsp-pyright-multi-root nil))
+(set-eglot-client!
+ '(python-mode python-ts-mode)
+ '("pyright-langserver" "--stdio"))
 
 (defun jecs/pyvenv-activate-poetry-env ()
   (interactive)
   (require 'pyvenv)
-  (let* ((start-dir (cond
-                     ((buffer-file-name) (file-name-directory buffer-file-name))
-                     ((derived-mode-p 'dired-mode) (dired-current-directory))
-                     (t default-directory)))
+  (let* ((start-dir
+          (cond
+           ((buffer-file-name)
+            (file-name-directory buffer-file-name))
+           ((derived-mode-p 'dired-mode)
+            (dired-current-directory))
+           (t
+            default-directory)))
          (default-directory
           (or (locate-dominating-file start-dir "pyproject.toml")
               (user-error "Not inside a Poetry project")))
-         (venv (seq-find #'file-directory-p
-                         (split-string
-                          (string-trim (shell-command-to-string "poetry env info --path"))
-                          "\n" t)))
+         (venv
+          (seq-find
+           #'file-directory-p
+           (split-string
+            (string-trim
+             (shell-command-to-string "poetry env info --path"))
+            "\n"
+            t)))
          (changed-p
-          (not (equal (and pyvenv-virtual-env
-                           (file-truename pyvenv-virtual-env))
-                      (and venv
-                           (file-truename venv))))))
+          (not
+           (equal
+            (and pyvenv-virtual-env
+                 (file-truename pyvenv-virtual-env))
+            (and venv
+                 (file-truename venv))))))
 
     (unless venv
       (user-error "Could not resolve Poetry virtualenv"))
 
     (when changed-p
       (pyvenv-activate venv)
-      (when (and (bound-and-true-p lsp-mode)
-                 (fboundp 'lsp-workspace-restart))
-        (dolist (workspace (lsp-workspaces))
-          (lsp-workspace-restart workspace))))))
-#+end_src
-
-** WGSL
-
-The shader language for WebGPU
-
-#+begin_src emacs-lisp :tangle no
-(package! wgsl-mode)
-#+end_src
-
-#+begin_src emacs-lisp :results none :tangle no
-(with-eval-after-load 'lsp-mode
-  (add-to-list 'lsp-language-id-configuration
-               '(wgsl-mode . "wgsl"))
-
-  (lsp-register-client
-   (make-lsp-client :new-connection (lsp-stdio-connection "wgsl_analyzer")
-                    :major-modes '(wgsl-mode)
-                    :server-id 'wgsl-ls)))
-#+end_src
-
-** Rust
-
-#+begin_src emacs-lisp :results none
-;; (after! rustic
-;;   (setq lsp-inlay-hint-enable t))
-
-;; (setq dape-configurations
-;;       (list
-;;        (list :name "Rust LLDB"
-;;              :type "lldb"
-;;              :program "${workspaceFolder}/target/debug/<your-binary>"
-;;              :request "launch"
-;;              :cwd "${workspaceFolder}"
-;;              :stopOnEntry t)))
-
-;; (after! dap-mode
-;;   (dap-ui-mode)
-;;   (dap-ui-controls-mode 1)
-
-;;   ;; (require 'dap-lldb)
-;;   (require 'dap-cpptools)
-;;   ;; (require 'dap-gdb-lldb)
-;;   ;; installs .extension/vscode
-;;   ;; (dap-gdb-lldb-setup)
-;;   (dap-cpptools-setup)
-;;   (dap-register-debug-template "Rust::CppTools Run Configuration"
-;;                                (list :type "cppdbg"
-;;                                      :request "launch"
-;;                                      :name "Rust::Run"
-;;                                      :MIMode "gdb"
-;;                                      :miDebuggerPath "rust-gdb"
-;;                                      :environment []
-;;                                      :program "${workspaceFolder}/target/debug/image2ascii"
-;;                                      :cwd "${workspaceFolder}"
-;;                                      :console "external"
-;;                                      :dap-compilation "cargo build"
-;;                                      :dap-compilation-dir "${workspaceFolder}")))
+      (when-let ((server
+                  (and (fboundp 'eglot-current-server)
+                       (eglot-current-server))))
+        (eglot-reconnect server)))))
 #+end_src
 
 ** C/C++
 
 #+begin_src emacs-lisp :results none
-(setq c-basic-offset 4)
-(setq lsp-clients-clangd-executable "/opt/homebrew/opt/llvm/bin/clangd")
-(setq lsp-clients--clangd-default-executable "/opt/homebrew/opt/llvm/bin/clangd")
-(after! lsp-clangd
-  (setq lsp-clients-clangd-args
-        '("--query-driver=/opt/homebrew/opt/llvm/bin/clang++"
-          "--background-index"
-          "--clang-tidy")))
+(defun jecs/clangd-eglot-command (&optional _interactive _project)
+  (list (if (file-remote-p default-directory)
+            "clangd"
+          "/opt/homebrew/opt/llvm/bin/clangd")
+        "-j=3"
+        "--clang-tidy"
+        "--completion-style=detailed"
+        "--header-insertion=never"))
 
-(after! (tramp lsp-mode)
-  (lsp-register-client ;; c/c++ remote LSP
-   (make-lsp-client :new-connection (lsp-tramp-connection "clangd")
-                    :major-modes '(c-mode c++-mode)
-                    :remote? t
-                    :server-id 'clangd-remote)))
-
-(after! lsp-clangd
-  (setq lsp-clients-clangd-args
-        '("-j=3"
-          "--background-index"
-          "--clang-tidy"
-          "--completion-style=detailed"
-          "--header-insertion=never"
-          "--header-insertion-decorators=0"))
-  (set-lsp-priority! 'clangd 2))
+(set-eglot-client!
+ '(c-mode c-ts-mode c++-mode c++-ts-mode)
+ #'jecs/clangd-eglot-command)
 #+end_src
 
 ** C# / C Sharp
 
+Dependencies:
+
+#+begin_src shell :tangle no :eval no
+dotnet tool install --global roslyn-language-server --prerelease
+dotnet tool update --global roslyn-language-server --prerelease
+#+end_src
+
+Config:
+
 #+begin_src emacs-lisp :results none :tangle yes
-(after! (tramp lsp-mode)
-  (lsp-register-client ;; c-sharp remote LSP
-   (make-lsp-client :new-connection (lsp-tramp-connection "csharp-ls")
-                    :major-modes '(csharp-mode)
-                    :remote? t
-                    :server-id 'csharp-ls-remote)))
+(after! projectile
+  (dolist (marker '("BrokerWrite.slnx" "AppHost.slnx"))
+    (add-to-list
+     'projectile-project-root-files-bottom-up
+     marker)))
 
-(after! csharp-mode
-  (set-formatter! 'csharpier '("csharpier" "format" "--write-stdout") :modes '(csharp-mode)))
+(autoload 'web-mode "web-mode")
 
-(after! lsp-mode
-  :config
-  (setq lsp-csharp-omnisharp-enable-decompilation-support t))
-
-(after! lsp-mode
-  (defconst jecs/razorsharp-path
-    (expand-file-name "razorsharp/razorsharp"
-                      lsp-server-install-dir))
-
-  (add-to-list 'lsp-language-id-configuration
-               '("\\.cshtml\\'" . "razor"))
-
-  (lsp-dependency
-   'razorsharp
-   `(:download
-     :url
-     "https://github.com/jlcrochet/RazorSharp/releases/latest/download/razorsharp-osx-arm64.zip"
-     :decompress :zip
-     :store-path ,jecs/razorsharp-path
-     :binary-path ,jecs/razorsharp-path
-     :set-executable? t))
-
-  (lsp-register-client
-   (make-lsp-client
-    :new-connection
-    (lsp-stdio-connection
-     (lambda ()
-       (list (or (lsp-package-path 'razorsharp)
-                 jecs/razorsharp-path)))
-     (lambda ()
-       (lsp-package-path 'razorsharp)))
-    :activation-fn (lsp-activate-on "razor")
-    :server-id 'razorsharp
-    :download-server-fn
-    (lambda (_client callback error-callback _update?)
-      (lsp-package-ensure
-       'razorsharp
-       callback
-       error-callback)))))
+(define-derived-mode jecs/razor-mode web-mode "Razor"
+  "Major mode for ASP.NET Razor files.")
 
 (add-to-list 'auto-mode-alist
-             '("\\.cshtml\\'" . web-mode))
+             '("\\.cshtml\\'" . jecs/razor-mode))
+(add-to-list 'auto-mode-alist
+             '("\\.razor\\'" . jecs/razor-mode))
 
-(add-hook! 'web-mode-hook
-  (when (and buffer-file-name
-             (string-equal
-              (file-name-extension buffer-file-name)
-              "cshtml"))
-    (setq-local lsp-enable-links nil)
-    (lsp-deferred)))
+(set-eglot-client!
+ '((csharp-mode :language-id "csharp")
+   (csharp-ts-mode :language-id "csharp")
+   (jecs/razor-mode :language-id "aspnetcorerazor"))
+ '("roslyn-language-server"
+   "--stdio"
+   "--autoLoadProjects"
+   "--sourceGeneratorExecutionPreference"
+   "Balanced"))
+
+(add-hook 'jecs/razor-mode-hook #'lsp!)
+
+(after! eglot
+  (setq eglot-coalesced-file-watches-modes
+        '(csharp-mode
+          csharp-ts-mode
+          jecs/razor-mode))
+
+  ;; Roslyn advertises document-color support, which Eglot does not implement.
+  (cl-defmethod eglot-register-capability
+    ((_server eglot-lsp-server)
+     (_method (eql textDocument/documentColor))
+     _id
+     &rest _params)
+    nil)
+
+  (cl-defmethod eglot-unregister-capability
+    ((_server eglot-lsp-server)
+     (_method (eql textDocument/documentColor))
+     _id
+     &rest _params)
+    nil)
+
+  ;; Refresh diagnostics after Roslyn finishes loading the project.
+  (cl-defmethod eglot-handle-notification
+    ((server eglot-lsp-server)
+     (_method (eql workspace/projectInitializationComplete))
+     &rest _params)
+    (dolist (buffer (eglot--managed-buffers server))
+      (when (buffer-live-p buffer)
+        (with-current-buffer buffer
+          (when (bound-and-true-p flymake-mode)
+            (flymake-start t))
+          (eglot-lens-schedule-refresh))))))
+
+(after! eglot-lens
+  (defun jecs/roslyn-lenses-h ()
+    (when (and (eglot-managed-p)
+               (derived-mode-p 'csharp-mode 'csharp-ts-mode))
+      (eglot-lens-register-command
+       "roslyn.client.peekReferences" #'eglot-lens-find-references)
+      (eglot-lens-register-request
+       "dotnet.test.run" :textDocument/runTests)
+      (eglot-lens-register-server-request
+       :workspace/attachDebugger
+       (eglot-lens-dape-attach-handler
+        'netcoredbg :processId :didAttach))))
+  (add-hook 'eglot-managed-mode-hook #'jecs/roslyn-lenses-h))
 #+end_src
 
 ** JavaScript / TypeScript
@@ -1542,95 +1421,6 @@ The shader language for WebGPU
 
 (after! typescript-mode
   (setq ts-indent-level 4))
-#+end_src
-
-** ReasonML
-
-ReasonML is an /alternative syntax/ to OCaml for the web. 
-Not using this anymore, so leaving it untangled.
-
-#+begin_src emacs-lisp :tangle no
-(package! reason-mode)
-#+end_src
-
-#+begin_src emacs-lisp :tangle no
-(use-package! reason-mode
-  :defer t
-  :config
-  (set-formatter! 'refmt '("refmt") :modes '(reason-mode))
-  (add-hook 'reason-mode-hook #'merlin-mode))
-#+end_src
-
-** F# / F Sharp
-
-Not using this anymore, so leaving it untangled.
-
-#+begin_src emacs-lisp :tangle no
-(use-package! fsharp-mode-structure
-  :config
-  (setq-default fsharp-indent-offset 4))
-
-(use-package! lsp-mode
-  :defer t
-  :config
-  (setq lsp-fsharp-external-autocomplete t))
-#+end_src
-
-** Julia
-
-Not using this for now, so leaving it untangled.
-
-#+begin_src emacs-lisp :tangle no
-(use-package! lsp-julia
-  :config
-  ;; (setq lsp-julia-flags '("--startup-file=no" "--history-file=no"))
-  (setq lsp-julia-package-dir nil))
-
-(after! julia-mode
-  (add-hook 'julia-mode-hook #'rainbow-delimiters-mode-enable))
-#+end_src
-
-** Scala
-
-#+begin_src emacs-lisp :tangle no
-;; scala v3 syntax not supported
-(add-hook 'scala-mode-hook (lambda ()
-                             (setq indent-line-function 'indent-relative-maybe)))
-#+end_src
-
-** SQL
-
-#+begin_src emacs-lisp :tangle yes
-(setq sql-connection-alist
-      '((mydb-prod
-         (sql-product 'mysql)
-         (sql-server (password-store-get "sql/mydb/prod-host"))
-         (sql-user (password-store-get "sql/mydb/prod-user"))
-         (sql-password (password-store-get "sql/mydb/prod-password"))
-         (sql-database (password-store-get "sql/mydb/prod-db"))
-         (sql-port 3306)
-         (sql-default-directory "/ssh:mydb:"))))
-
-(defun connect-to-database (label)
-  "Connect to the database associated with the given `label`."
-  (interactive)
-  (let ((product (car (cdr (assoc label sql-connection-alist)))))
-    (setq sql-product product)
-    (sql-connect label)))
-
-(defun mysql-mydb-prod ()
-  (interactive)
-  (connect-to-database 'mydb-prod))
-#+end_src
-
-** Haskell
-
-#+begin_src emacs-lisp :tangle yes
-(after! apheleia
-  (add-hook 'lsp-managed-mode-hook
-            (lambda ()
-              (when (eq major-mode 'haskell-ts-mode)
-                (+format-with-lsp-mode 1)))))
 #+end_src
 
 ** Swift
@@ -1660,42 +1450,6 @@ Not using this for now, so leaving it untangled.
                 :modes '(swift-mode swift-ts-mode))
 #+end_src
 
-** Nim
-
-#+begin_src emacs-lisp :tangle yes
-(after! nim-mode
-  (setq lsp-nim-langserver "nimlangserver")
-  (add-hook 'nim-mode-local-vars-hook #'lsp!))
-
-(after! apheleia
-  ;; Define a formatter that edits files in-place
-  (setf (alist-get 'nimpretty apheleia-formatters)
-        '("nimpretty"
-          "--indent:2"
-          "--maxLineLen:100"
-          inplace))
-
-  ;; Tell Apheleia to use nimpretty for nim-mode
-  (setf (alist-get 'nim-mode apheleia-mode-alist)
-        '(nimpretty)))
-#+end_src
-
-** Odin
-
-#+begin_src emacs-lisp :tangle yes
-(with-eval-after-load 'ws-butler
-  (dolist (mode '(odin-mode odin-ts-mode))
-    (add-to-list 'ws-butler-global-exempt-modes mode)))
-
-(after! odin-mode
-  (set-formatter! 'odinfmt '("odinfmt" "-stdin") :modes '(odin-mode))
-  (jecs/map-newline-same-indent! odin-mode-map))
-
-(after! odin-ts-mode
-  (set-formatter! 'odinfmt '("odinfmt" "-stdin") :modes '(odin-ts-mode))
-  (jecs/map-newline-same-indent! odin-ts-mode-map))
-#+end_src
-
 ** AWS CLI
 
 Configurations & keybinds for interacting with AWS CLI.
@@ -1718,573 +1472,6 @@ Configurations & keybinds for interacting with AWS CLI.
 ;;   (setq lsp-clients-lua-language-server-bin
 ;;         (or (executable-find "lua-language-server")
 ;;             "/opt/homebrew/bin/lua-language-server")))
-#+end_src
-
-** Janet
-
-Janet is a small embeddable lisp language.
-
-#+begin_src emacs-lisp :results none
-(after! lsp-mode
-  (dolist (mode '(janet-mode janet-ts-mode))
-    (add-to-list 'lsp-language-id-configuration
-                 (cons mode "janet")))
-
-  (lsp-register-client
-   (make-lsp-client
-    :new-connection
-    (lsp-stdio-connection
-     '("janet-lsp")
-     (lambda () (executable-find "janet-lsp")))
-    :major-modes '(janet-mode janet-ts-mode)
-    :server-id 'janet-lsp
-    :download-server-fn
-    (lambda (_client callback error-callback _update?)
-      (lsp-async-start-process
-       callback error-callback
-       "jpm" "install"
-       "https://github.com/CFiggers/janet-lsp.git")))))
-
-(add-hook! '(janet-mode-hook janet-ts-mode-hook)
-           #'lsp-deferred)
-
-(after! projectile
-  (add-to-list 'projectile-project-root-files "project.janet"))
-
-(defvar-local jecs/janet-buildpath "build/"
-  "JPM build path used by the Janet REPL.")
-
-(defvar-local jecs/janet--evaluation nil)
-(defvar-local jecs/janet--protocol-carry "")
-
-(defun jecs/janet--marker-prefix-length (text marker)
-  (let ((prefix-length
-         (min (1- (length marker))
-              (length text))))
-
-    (while
-        (and (> prefix-length 0)
-             (not
-              (string-suffix-p
-               (substring marker 0 prefix-length)
-               text)))
-      (setq prefix-length (1- prefix-length)))
-
-    prefix-length))
-
-(defun jecs/janet--frame-chunk (text marker)
-  (if-let ((start
-            (string-match
-             (regexp-quote marker)
-             text)))
-
-      (list t
-            (substring text 0 start)
-            (substring text (match-end 0)))
-
-    (let* ((held-length
-            (jecs/janet--marker-prefix-length
-             text marker))
-           (split (- (length text) held-length)))
-
-      (list nil
-            (substring text 0 split)
-            (substring text split)))))
-
-(defun jecs/janet--filter-framed-output (text)
-  (if (not jecs/janet--evaluation)
-      (prog1
-          (concat jecs/janet--protocol-carry text)
-        (setq jecs/janet--protocol-carry ""))
-
-    (let ((phase
-           (plist-get jecs/janet--evaluation :phase)))
-
-      (pcase phase
-        (:waiting-start
-         (let* ((start-marker
-                 (plist-get
-                  jecs/janet--evaluation
-                  :start-marker))
-                (data
-                 (concat
-                  jecs/janet--protocol-carry
-                  text)))
-
-           (pcase-let
-               ((`(,found ,_before ,after)
-                 (jecs/janet--frame-chunk
-                  data start-marker)))
-
-             (if found
-                 (progn
-                   (setq jecs/janet--protocol-carry "")
-                   (setf
-                    (plist-get
-                     jecs/janet--evaluation
-                     :phase)
-                    :stdout)
-
-                   (jecs/janet--filter-framed-output
-                    after))
-
-               (setq jecs/janet--protocol-carry after)
-               ""))))
-
-        (:stdout
-         (let* ((result-marker
-                 (plist-get
-                  jecs/janet--evaluation
-                  :result-marker))
-                (data
-                 (concat
-                  jecs/janet--protocol-carry
-                  text)))
-
-           (pcase-let
-               ((`(,found ,before ,after)
-                 (jecs/janet--frame-chunk
-                  data result-marker)))
-
-             (if found
-                 (progn
-                   (setq jecs/janet--protocol-carry "")
-                   (setf
-                    (plist-get
-                     jecs/janet--evaluation
-                     :phase)
-                    :return)
-
-                   (concat
-                    before
-                    (jecs/janet--filter-framed-output
-                     after)))
-
-               (setq jecs/janet--protocol-carry after)
-               before))))
-
-        (:return
-         (prog1
-             (concat jecs/janet--protocol-carry text)
-           (setq jecs/janet--protocol-carry "")))
-
-        (_
-         text)))))
-
-(defun jecs/janet--discard-evaluation (repl)
-  (when (buffer-live-p repl)
-    (with-current-buffer repl
-      (when-let ((state jecs/janet--evaluation))
-        (let ((position (plist-get state :position))
-              (output (plist-get state :output))
-              (process (get-buffer-process repl)))
-
-          (setq jecs/janet--evaluation nil)
-          (setq jecs/janet--protocol-carry "")
-
-          (remove-hook
-           'comint-redirect-hook
-           #'jecs/janet--schedule-evaluation-finished
-           t)
-
-          (when (and process
-                     (not
-                      (bound-and-true-p
-                       comint-redirect-completed)))
-            (ignore-errors
-              (comint-redirect-cleanup)))
-
-          (when (buffer-live-p output)
-            (kill-buffer output))
-
-          (when (markerp position)
-            (set-marker position nil)))))))
-
-(defun jecs/janet--repl-arguments (root buildpath)
-  (let ((arguments nil)
-        (local-tree
-         (expand-file-name "jpm_tree" root))
-        (native-path
-         (expand-file-name buildpath root)))
-
-    (when (file-directory-p local-tree)
-      (setq arguments
-            (append arguments '("--local"))))
-
-    (append
-     arguments
-     (list
-      (format "--buildpath=%s" buildpath)
-      "janet"
-      "-e"
-      (format
-       "(module/add-syspath %S)"
-       native-path)
-      "-s"))))
-
-(defun jecs/janet-repl ()
-  (interactive)
-  (require 'comint)
-
-  (let* ((root
-          (or (doom-project-root)
-              default-directory))
-         (default-directory root)
-         (buildpath jecs/janet-buildpath)
-         (arguments
-          (jecs/janet--repl-arguments
-           root buildpath))
-         (name
-          (format
-           "janet:%s"
-           (doom-project-name root)))
-         (buffer
-          (get-buffer-create
-           (format "*%s*" name))))
-
-    (unless (comint-check-proc buffer)
-      (jecs/janet--discard-evaluation buffer)
-
-      (with-current-buffer buffer
-        (let ((inhibit-read-only t))
-          (erase-buffer)))
-
-      (apply
-       #'make-comint-in-buffer
-       name buffer "jpm" nil arguments))
-
-    (with-current-buffer buffer
-      (setq-local comint-prompt-regexp
-                  "^repl:[0-9]+:[^>]*> *")
-
-      (setq-local comint-process-echoes t)
-
-      (add-hook
-       'comint-preoutput-filter-functions
-       #'jecs/janet--filter-framed-output
-       nil t))
-
-    buffer))
-
-(defun jecs/janet--register-repl (source repl)
-  (with-current-buffer source
-    (let* ((mode major-mode)
-           (root (doom-project-root))
-           (handler
-            (alist-get
-             mode
-             +eval-repl-handler-alist)))
-
-      (unless root
-        (user-error "Janet REPL requires a project"))
-
-      (with-current-buffer repl
-        (setq-local
-         +eval-repl-plist
-         (append
-          (list :repl t)
-          (cdr handler))))
-
-      (puthash
-       (cons mode root)
-       repl
-       +eval-repl-buffers)))
-
-  repl)
-
-(defun jecs/janet--at-prompt-p ()
-  (save-excursion
-    (goto-char (point-max))
-    (forward-line 0)
-    (looking-at-p comint-prompt-regexp)))
-
-(defun jecs/janet--ensure-repl ()
-  (let ((source (current-buffer))
-        (repl (+eval-current-repl-buffer)))
-
-    (unless (and repl
-                 (comint-check-proc repl))
-      (setq repl (jecs/janet-repl))
-      (jecs/janet--register-repl source repl))
-
-    (with-current-buffer repl
-      (unless jecs/janet--evaluation
-        (let ((process
-               (get-buffer-process repl))
-              (deadline
-               (+ (float-time) 2.0)))
-
-          (while (and process
-                      (process-live-p process)
-                      (< (float-time) deadline)
-                      (not
-                       (jecs/janet--at-prompt-p)))
-            (accept-process-output process 0.05))
-
-          (unless (jecs/janet--at-prompt-p)
-            (user-error
-             "Janet did not produce a REPL prompt")))))
-
-    repl))
-
-(defun jecs/janet--extract-result (text state)
-  (let* ((start-marker
-          (plist-get state :start-marker))
-         (result-marker
-          (plist-get state :result-marker))
-         (start-position
-          (string-match
-           (regexp-quote start-marker)
-           text))
-         (start-end
-          (and start-position
-               (match-end 0)))
-         (result-position
-          (and start-end
-               (string-match
-                (regexp-quote result-marker)
-                text
-                start-end)))
-         (result-end
-          (and result-position
-               (match-end 0)))
-         (result
-          (cond
-           (result-end
-            (substring text result-end))
-
-           (start-end
-            (substring text start-end))
-
-           (t
-            text))))
-
-    (require 'ansi-color)
-
-    (string-trim
-     (ansi-color-filter-apply result))))
-
-(defun jecs/janet--schedule-evaluation-finished ()
-  (let ((repl (current-buffer)))
-    (run-at-time
-     0 nil
-     #'jecs/janet--evaluation-finished
-     repl)))
-
-(defun jecs/janet--evaluation-finished (repl)
-  (when (buffer-live-p repl)
-    (with-current-buffer repl
-      (when-let ((state jecs/janet--evaluation))
-        (let* ((source
-                (plist-get state :source))
-               (position
-                (plist-get state :position))
-               (output
-                (plist-get state :output))
-               (text
-                (when (buffer-live-p output)
-                  (with-current-buffer output
-                    (buffer-string))))
-               (result
-                (and text
-                     (jecs/janet--extract-result
-                      text state))))
-
-          (setq jecs/janet--evaluation nil)
-          (setq jecs/janet--protocol-carry "")
-
-          (remove-hook
-           'comint-redirect-hook
-           #'jecs/janet--schedule-evaluation-finished
-           t)
-
-          (when (buffer-live-p output)
-            (kill-buffer output))
-
-          (when result
-            (if (and (buffer-live-p source)
-                     (marker-position position))
-
-                (with-current-buffer source
-                  (goto-char position)
-                  (require 'eros)
-
-                  (let ((eros-eval-result-prefix
-                         (concat
-                          " "
-                          eros-eval-result-prefix)))
-
-                    (+eval-display-results
-                     (concat result " ")
-                     source)))
-
-              (message "%s" result)))
-
-          (when (markerp position)
-            (set-marker position nil)))))))
-
-(defun jecs/janet--mirror-input (code)
-  (goto-char (point-max))
-  (insert (string-trim code))
-
-  (let ((comint-input-sender
-         (lambda (_process _input)))
-        (comint-process-echoes nil))
-
-    (comint-send-input)))
-
-(defun jecs/janet-eval-region (beg end)
-  (interactive "r")
-  (require 'json)
-
-  (let* ((source (current-buffer))
-         (position (copy-marker end))
-         (code
-          (buffer-substring-no-properties
-           beg end))
-         (repl
-          (jecs/janet--ensure-repl))
-         (output
-          (generate-new-buffer
-           " *janet-eval*"))
-         (id
-          (format
-           "%x"
-           (random most-positive-fixnum)))
-         (start-marker
-          (format
-           "\x1eJANET_START_%s\x1f"
-           id))
-         (result-marker
-          (format
-           "\x1eJANET_RESULT_%s\x1f"
-           id))
-         (command
-          (format
-           (concat
-            "(do "
-            "(file/write stdout %s) "
-            "(file/flush stdout) "
-            "(let [result (eval-string %s)] "
-            "(file/write stdout %s) "
-            "(file/flush stdout) "
-            "result))")
-           (json-encode-string start-marker)
-           (json-encode-string code)
-           (json-encode-string result-marker))))
-
-    (with-current-buffer repl
-      (when jecs/janet--evaluation
-        (kill-buffer output)
-        (set-marker position nil)
-
-        (user-error
-         "A Janet evaluation is already running"))
-
-      (jecs/janet--mirror-input code)
-
-      (setq jecs/janet--protocol-carry "")
-
-      (setq jecs/janet--evaluation
-            (list
-             :source source
-             :position position
-             :output output
-             :start-marker start-marker
-             :result-marker result-marker
-             :phase :waiting-start))
-
-      (add-hook
-       'comint-redirect-hook
-       #'jecs/janet--schedule-evaluation-finished
-       nil t)
-
-      (condition-case error-data
-          (comint-redirect-send-command-to-process
-           command output repl t t)
-
-        (error
-         (jecs/janet--discard-evaluation repl)
-
-         (signal
-          (car error-data)
-          (cdr error-data)))))))
-
-(defun jecs/janet-eval-last-sexp ()
-  (interactive)
-
-  (save-excursion
-    (skip-chars-backward " \t\n")
-
-    (let ((end (point)))
-      (backward-sexp)
-
-      (jecs/janet-eval-region
-       (point)
-       end))))
-
-(defun jecs/janet-eval-defun ()
-  (interactive)
-
-  (save-mark-and-excursion
-    (mark-defun)
-
-    (jecs/janet-eval-region
-     (region-beginning)
-     (region-end))))
-
-(defun jecs/janet-interrupt-eval ()
-  (interactive)
-
-  (let ((repl
-         (+eval-current-repl-buffer)))
-
-    (unless (and repl
-                 (comint-check-proc repl))
-      (user-error
-       "There is no running Janet REPL"))
-
-    (with-current-buffer repl
-      (unless jecs/janet--evaluation
-        (user-error
-         "No Janet evaluation is running"))
-
-      (let ((process
-             (get-buffer-process repl)))
-
-        (jecs/janet--discard-evaluation repl)
-        (interrupt-process process)
-        (accept-process-output process 0.05)
-
-        (when (process-live-p process)
-          (delete-process process))))
-
-    (message
-     "Janet evaluation aborted; the REPL will restart on the next evaluation")))
-
-(set-repl-handler! '(janet-mode janet-ts-mode)
-  #'jecs/janet-repl
-  :persist t
-  :send-region #'jecs/janet-eval-region
-  :send-buffer
-  (lambda ()
-    (jecs/janet-eval-region
-     (point-min)
-     (point-max))))
-
-(map! :after janet-mode
-      :map janet-mode-map
-      "C-x C-e" #'jecs/janet-eval-last-sexp
-      "C-M-x"   #'jecs/janet-eval-defun
-      "C-c C-r" #'jecs/janet-eval-region
-      "C-c C-k" #'jecs/janet-interrupt-eval)
-
-(map! :after janet-ts-mode
-      :map janet-ts-mode-map
-      "C-x C-e" #'jecs/janet-eval-last-sexp
-      "C-M-x"   #'jecs/janet-eval-defun
-      "C-c C-r" #'jecs/janet-eval-region
-      "C-c C-k" #'jecs/janet-interrupt-eval)
 #+end_src
 
 * Project Tasks
@@ -2958,41 +2145,6 @@ Task generation for simple C and C++ projects using compile_flags.txt
   (add-to-list
    'compile-multi-config
    '(t jecs/clang--compile-multi-targets)))
-#+end_src
-
-* MacOS
-** X Widgets
-
-#+begin_src emacs-lisp :tangle no
-(when (eq system-type 'darwin)
-  (defun jecs/open-raycast ()
-    "Open Raycast via AppleScript"
-    (interactive)
-    (shell-command "open /Applications/Raycast.app"))
-  (map! :desc "Open Raycast" :g "C-M-x" #'jecs/open-raycast))
-#+end_src
-
-* Windows
-
-Some configuration for when I have to use windows.
-
-#+begin_src emacs-lisp :results none
-(when (eq system-type 'windows-nt)
-  (progn
-    ;; use vs code font
-    (set-frame-font "Cascadia Code 12" nil t)
-
-    ;; vterm doesnt work on windows. use eshell instead in packages.el!
-    (use-package window
-      :custom
-      (display-buffer-alist
-       ;; bottom slot -1
-       '(("\\*doom:eshell-popup:.*\\*"
-          (display-buffer-in-side-window)
-          (window-height . 0.25)
-          (side . bottom)
-          (slot . -1)
-          (window-parameters . ((no-delete-other-windows . t)))))))))
 #+end_src
 
 * Other

@@ -35,10 +35,11 @@
 ;; Authinfo format (recommended):
 ;;
 ;;   machine emacs-aws-ssm/name-here login config \
-;;     password "(:target \"i-abc...\" :profile \"prod\" :region \"us-east-1\" :parameters \"host=...,localPortNumber=...,portNumber=...\")"
+;;     password "{\"target\":\"i-example\",\"profile\":\"dev\",\"region\":\"us-east-1\",\"parameters\":\"host=example,localPortNumber=15432,portNumber=5432\"}"
 ;;
 ;; Notes:
-;; - The config is stored as an Elisp plist string in the password/secret field.
+;; - The config is a JSON object stored in the password/secret field.
+;; - Optional "documentName" overrides the standard remote-host forwarding document.
 
 ;;; Code:
 
@@ -47,6 +48,8 @@
 (require 'subr-x)
 (require 'seq)
 (require 'json)
+
+(declare-function evil-normal-state "evil-states" ())
 
 (defgroup aws-ssm nil
   "AWS SSM helpers."
@@ -57,8 +60,18 @@
   :type 'string
   :group 'aws-ssm)
 
+(defcustom aws-ssm-executable "aws"
+  "Name or absolute path of the AWS CLI executable."
+  :type 'string
+  :group 'aws-ssm)
+
 (defcustom aws-ssm-buffer-prefix "*aws-ssm-"
   "Prefix for SSM session buffers."
+  :type 'string
+  :group 'aws-ssm)
+
+(defcustom aws-ssm-default-document-name "AWS-StartPortForwardingSessionToRemoteHost"
+  "Default SSM session document used when a config omits documentName."
   :type 'string
   :group 'aws-ssm)
 
@@ -75,22 +88,20 @@
 
 (defun aws-ssm--read-secret-config (entry)
   "Return a plist config from auth-source ENTRY's secret/password.
-Expects minified JSON object (no spaces) in the password/secret."
+The secret must contain a JSON object."
   (let* ((secret (plist-get entry :secret))
-         (raw (cond
-               ((functionp secret) (funcall secret))
-               ((stringp secret) secret)
-               (t nil))))
-    (unless (and raw (stringp raw) (not (string-empty-p raw)))
+         (raw (if (functionp secret) (funcall secret) secret)))
+    (unless (and (stringp raw) (not (string-empty-p raw)))
       (user-error "Auth entry has no usable secret/password"))
     (setq raw (string-trim raw))
     (unless (string-prefix-p "{" raw)
-      (user-error "Expected JSON object in secret/password, got: %S" raw))
+      (user-error "Expected JSON object in secret/password"))
     (let* ((obj (json-parse-string raw :object-type 'alist :array-type 'list))
            (get (lambda (k) (alist-get k obj nil nil #'string=))))
       (list :target     (funcall get "target")
             :profile    (funcall get "profile")
             :region     (funcall get "region")
+            :document-name (funcall get "documentName")
             :parameters (funcall get "parameters")))))
 
 (defun aws-ssm--get-configs ()
@@ -113,72 +124,71 @@ Expects minified JSON object (no spaces) in the password/secret."
          (cons name e)))
      filtered)))
 
+(defun aws-ssm--command (name cfg)
+  "Return the AWS CLI command for session NAME configured by CFG."
+  (dolist (key '(:target :profile :region :parameters))
+    (unless (plist-get cfg key)
+      (user-error "Missing %S in config %S" key name)))
+  (let ((document-name (plist-get cfg :document-name)))
+    (list aws-ssm-executable "ssm" "start-session"
+          "--target" (plist-get cfg :target)
+          "--document-name"
+          (if (and (stringp document-name)
+                   (not (string-empty-p document-name)))
+              document-name
+            aws-ssm-default-document-name)
+          "--parameters" (plist-get cfg :parameters)
+          "--profile" (plist-get cfg :profile)
+          "--region" (plist-get cfg :region))))
+
 (defun aws-ssm--start-session (name cfg)
-  "Start an SSM start-session process in a comint buffer named by NAME using CFG plist."
-  (let* ((target (plist-get cfg :target))
-         (profile (plist-get cfg :profile))
-         (region (plist-get cfg :region))
-         (parameters (plist-get cfg :parameters))
+  "Start an SSM session named NAME using the configuration plist CFG."
+  (let* ((argv (aws-ssm--command name cfg))
          (bufname (format "%s%s*" aws-ssm-buffer-prefix name))
-         (argv (list "aws" "ssm" "start-session"
-                     "--target" target
-                     "--document-name" "AWS-StartPortForwardingSessionToRemoteHost"
-                     "--parameters" parameters
-                     "--profile" profile
-                     "--region" region)))
+         (buf (get-buffer-create bufname))
+         ;; If the buffer is already visible, reuse that exact window.
+         (win (get-buffer-window buf t)))
 
-    (dolist (pair `((:target . ,target)
-                    (:profile . ,profile)
-                    (:region . ,region)
-                    (:parameters . ,parameters)))
-      (unless (cdr pair)
-        (user-error "Missing %S in config %S" (car pair) name)))
+    ;; Restart inside the existing buffer.
+    (with-current-buffer buf
+      ;; Kill any existing process first.
+      (when-let* ((old (get-buffer-process buf)))
+        (when (process-live-p old)
+          (ignore-errors (kill-process old))))
 
-    (let* ((buf (get-buffer-create bufname))
-           ;; If the buffer is already visible, reuse that exact window.
-           (win (get-buffer-window buf t)))
+      ;; Reset the buffer contents and mode state.
+      (let ((inhibit-read-only t))
+        (erase-buffer))
+      (unless (derived-mode-p 'comint-mode)
+        (comint-mode))
 
-      ;; Restart inside the existing buffer.
-      (with-current-buffer buf
-        ;; Kill any existing process first.
-        (when-let ((old (get-buffer-process buf)))
-          (when (process-live-p old)
-            (ignore-errors (kill-process old))))
+      ;; Show the command we ran (debug friendly).
+      (let ((inhibit-read-only t)
+            (cmd (mapconcat #'shell-quote-argument argv " ")))
+        (insert "$ " cmd "\n\n"))
 
-        ;; Reset the buffer contents and mode state.
-        (let ((inhibit-read-only t))
-          (erase-buffer))
-        (unless (derived-mode-p 'comint-mode)
-          (comint-mode))
+      (read-only-mode 1)
+      (setq-local truncate-lines t)
 
-        ;; Show the command we ran (debug friendly)
-        (let ((inhibit-read-only t)
-              (cmd (mapconcat #'shell-quote-argument argv " ")))
-          (insert "$ " cmd "\n\n"))
+      (when (featurep 'evil)
+        (evil-normal-state))
 
-        (setq-local buffer-read-only t)
-        (read-only-mode 1)
-        (setq-local truncate-lines t)
+      ;; Start the new aws process.
+      (let ((proc (apply #'start-process (format "aws-ssm-%s" name) buf argv)))
+        (set-process-query-on-exit-flag proc nil))
 
-        (when (featurep 'evil)
-          (evil-normal-state))
+      ;; Only add the hook once per buffer.
+      (add-hook 'kill-buffer-hook #'aws-ssm--kill-process-on-buffer-kill nil t))
 
-        ;; Start the new aws process.
-        (let ((proc (apply #'start-process (format "aws-ssm-%s" name) buf argv)))
-          (set-process-query-on-exit-flag proc nil))
-
-        ;; Only add the hook once per buffer.
-        (add-hook 'kill-buffer-hook #'aws-ssm--kill-process-on-buffer-kill nil t))
-
-      ;; Display without rearranging layout.
-      (if (window-live-p win)
-          (select-window win)
-        (pop-to-buffer buf)))))
-
+    ;; Display without rearranging layout.
+    (if (window-live-p win)
+        (select-window win)
+      (pop-to-buffer buf))))
 
 ;;;###autoload
 (defun aws-ssm-start-session ()
-  "Pick an SSM config from authinfo and start it in its own buffer. Killing the buffer terminates the session."
+  "Pick an SSM config from authinfo and start it in its own buffer.
+Killing the buffer terminates the session."
   (interactive)
   (let* ((configs (aws-ssm--get-configs))
          (choice (completing-read "AWS SSM config: " (mapcar #'car configs) nil t))
