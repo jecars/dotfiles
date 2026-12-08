@@ -206,7 +206,7 @@ These are some misc keybinds that I use.
       ;; misc
       :desc "New Emacs Instance" "o e" #'jecs/new-emacs-instance
       :desc "Open Calculator"    "o c" #'calc
-      :desc "Open Calendar"      "o a" #'calendar
+      :desc "Open Calendar"      "o C" #'calendar
       :desc "Open Scratch"       "o x" #'scratch-buffer
       :desc "Dired"              "o d" #'dired-jump
       :desc "Start a debugger"   "o D" #'+debugger/start
@@ -637,11 +637,79 @@ Gptel is a tool to interact with large language models in emacs.
 (package! shell-maker)
 (package! acp)
 (package! agent-shell)
+
+(package! vui
+  :recipe (:host github :repo "d12frosted/vui.el"))
+
+(package! agent-ui
+  :recipe (:host github :repo "smyrgeorge/agent-ui"
+           :files (:defaults "bin" "skills" "assets")))
+
+(package! agent-shell-hq
+  :recipe (:host github :repo "SreenivasVRao/agent-shell-hq"))
+
+(package! agent-shell-attention
+  :recipe (:host github :repo "ultronozm/agent-shell-attention.el"))
+
+(package! agent-recall
+  :recipe (:host github :repo "Marx-A00/agent-recall"
+           :files (:defaults "icons")))
 #+end_src
 
 #+begin_src emacs-lisp :results none
-;; (use-package! agent-shell
-;;   :commands (agent-shell agent-shell-openai-start-codex))
+(use-package! agent-shell
+  :defer t
+  :config
+  (setq agent-shell-preferred-agent-config 'codex
+        agent-shell-show-welcome-message nil
+        agent-shell-display-action '(display-buffer-same-window))
+  :hook
+  (agent-shell-mode . visual-line-mode)
+  (agent-shell-mode . doom-disable-line-numbers-h))
+
+(use-package! agent-ui
+  :after agent-shell
+  :config
+  (agent-ui-mode 1))
+
+(use-package! agent-shell-attention
+  :after agent-shell
+  :config
+  (agent-shell-attention-mode 1))
+
+(use-package! agent-shell-hq
+  :commands (agent-shell-hq-toggle
+             agent-shell-hq-peek
+             agent-shell-hq-label))
+
+(use-package! agent-recall
+  :commands (agent-recall-browse
+             agent-recall-browse-project
+             agent-recall-search
+             agent-recall-resume)
+  :hook
+  (agent-shell-mode . agent-recall-track-sessions)
+  :config
+  (setq agent-recall-search-paths '("~/Desktop")))
+
+(map! :leader
+      :desc "Open agents"     "o a" #'agent-shell
+      :desc "Toggle agents"  "t a" #'agent-shell-hq-toggle
+
+      (:prefix-map ("A" . "Agents")
+                   :desc "Open agent"       "a" #'agent-shell
+                   :desc "New agent"        "n" #'agent-shell-new-shell
+                   :desc "Switch agent"     "b" #'agent-shell-switch-buffer
+                   :desc "Toggle workspace" "w" #'agent-shell-hq-toggle
+                   :desc "Peek"             "p" #'agent-shell-hq-peek
+                   :desc "Label session"    "l" #'agent-shell-hq-label
+                   :desc "Dashboard"        "d" #'agent-shell-attention-dashboard
+                   :desc "Needs attention"  "j" #'agent-shell-attention-jump
+                   :desc "History"          "h" #'agent-recall-browse
+                   :desc "Project history"  "H" #'agent-recall-browse-project
+                   :desc "Search history"   "s" #'agent-recall-search
+                   :desc "Resume session"   "r" #'agent-recall-resume
+                   :desc "Fork session"     "f" #'agent-shell-fork))
 #+end_src
 
 ** Corfu
@@ -1059,7 +1127,20 @@ expand region but better?
 
 (map! :leader
       :desc "Open Aspire"
-      "o a" #'aspire-mode)
+      "o A" #'aspire-mode)
+#+end_src
+
+** sops
+
+#+begin_src emacs-lisp :tangle packages.el
+(package! sops
+  :recipe (:host github :repo "djgoku/sops"))
+#+end_src
+
+#+begin_src emacs-lisp
+(use-package! sops
+  :commands sops-find-file
+  :hook ((yaml-mode yaml-ts-mode) . global-sops-mode))
 #+end_src
 
 * Programming
@@ -1263,45 +1344,39 @@ Emacs polyglot LSP
  '(python-mode python-ts-mode)
  '("pyright-langserver" "--stdio"))
 
-(defun jecs/pyvenv-activate-poetry-env ()
+(defun jecs/pyvenv-activate-project-env ()
+  "Activate the current project's uv or Poetry environment and reconnect Eglot."
   (interactive)
   (require 'pyvenv)
-  (let* ((start-dir
-          (cond
-           ((buffer-file-name)
-            (file-name-directory buffer-file-name))
-           ((derived-mode-p 'dired-mode)
-            (dired-current-directory))
-           (t
-            default-directory)))
+  (let* ((dir (if (derived-mode-p 'dired-mode)
+                  (dired-current-directory)
+                default-directory))
          (default-directory
-          (or (locate-dominating-file start-dir "pyproject.toml")
-              (user-error "Not inside a Poetry project")))
+          (or (locate-dominating-file dir "pyproject.toml")
+              (user-error "No enclosing pyproject.toml")))
+         (uv-project (file-exists-p "uv.lock"))
          (venv
-          (seq-find
-           #'file-directory-p
-           (split-string
-            (string-trim
-             (shell-command-to-string "poetry env info --path"))
-            "\n"
-            t)))
-         (changed-p
-          (not
-           (equal
-            (and pyvenv-virtual-env
-                 (file-truename pyvenv-virtual-env))
-            (and venv
-                 (file-truename venv))))))
+          (cond
+           (uv-project (expand-file-name ".venv"))
+           ((file-exists-p "poetry.lock")
+            ;; keep Poetry from selecting the previously activated environment
+            (let ((process-environment (copy-sequence process-environment)))
+              (setenv "VIRTUAL_ENV" nil)
+              (car (process-lines-ignore-status "poetry" "env" "info" "--path"))))
+           (t (user-error "No uv.lock or poetry.lock in %s" default-directory)))))
 
-    (unless venv
-      (user-error "Could not resolve Poetry virtualenv"))
+    (unless (and venv (file-executable-p (expand-file-name "bin/python" venv)))
+      (user-error "No working Python in %s. Check the environment or run %s"
+                  (or venv default-directory)
+                  (if uv-project "uv sync" "poetry install")))
 
-    (when changed-p
+    (unless (and pyvenv-virtual-env (file-equal-p venv pyvenv-virtual-env))
       (pyvenv-activate venv)
-      (when-let ((server
-                  (and (fboundp 'eglot-current-server)
-                       (eglot-current-server))))
-        (eglot-reconnect server)))))
+      (when-let* ((server (and (fboundp 'eglot-current-server)
+                               (eglot-current-server))))
+        (eglot-reconnect server)))
+
+    (message "Active environment: %s" pyvenv-virtual-env)))
 #+end_src
 
 ** C/C++
